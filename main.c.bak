@@ -1,0 +1,46 @@
+/**
+ * @file main.c
+ * @brief STM32H753ZI メインエントリポイント
+ */
+
+#include "app_interface.h"
+
+#ifndef NATIVE_BUILD
+#include "stm32h7xx_hal.h"
+#endif
+
+/* ============================================================
+ * メイン関数
+ * ============================================================ */
+int main(void)
+{
+#ifndef NATIVE_BUILD
+    /* HAL初期化 */
+    HAL_Init();
+    
+    /* システムクロック設定 */
+    /* TODO: SystemClock_Config() を実装 */
+#endif
+    
+    /* アプリケーション初期化 */
+    if (app_init() != 0) {
+        /* 初期化エラー処理 */
+        while (1) {
+            /* エラー状態でループ */
+        }
+    }
+    
+    /* メインループ */
+    while (1) {
+        if (app_process() != 0) {
+            /* エラー処理 */
+        }
+        
+#ifndef NATIVE_BUILD
+        /* 周期制御（例：100ms） */
+        HAL_Delay(100);
+#endif
+    }
+    
+    return 0;
+}

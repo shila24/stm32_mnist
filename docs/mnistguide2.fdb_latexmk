@@ -1,0 +1,18 @@
+# Fdb version 4
+["dvipdf"] 0 "mnistguide2.dvi" "mnistguide2.pdf" "mnistguide2" 0 -1
+  "mnistguide2.dvi" 1766667432.73975 120752 ed7239e4e906665f7cdd7f5fb81f51bf "latex"
+  (generated)
+  "mnistguide2.pdf"
+  (rewritten before read)
+["latex"] 1766667432.7976 "/Users/shirakuratatsuhiro/vscode/srm32mnist/docs/mnistguide2.tex" "mnistguide2.dvi" "mnistguide2" 1766667432.92032 2
+  "/Users/shirakuratatsuhiro/vscode/srm32mnist/docs/mnistguide2.tex" 1766667432.77583 19 83f72f84fea9cb90e4428fe164533d4b ""
+  "/usr/local/texlive/2024/texmf-dist/web2c/texmf.cnf" 1727217670 42021 a58d36c7ede3d2fc9f93da62d691ddff ""
+  "/usr/local/texlive/2024/texmf-var/web2c/euptex/platex.fmt" 1730950999 3284896 75a232adec02ba956523be8f64643641 ""
+  "/usr/local/texlive/2024/texmf.cnf" 1710266656 577 e590dabc9e28c5b61546e15f63eebcdf ""
+  "mnistguide2.aux" 1766667432.73965 2998 06261f3aed1d7713bc6dad99997c5f22 "latex"
+  "mnistguide2.tex" 1766667432.77583 19 83f72f84fea9cb90e4428fe164533d4b ""
+  (generated)
+  "mnistguide2.aux"
+  "mnistguide2.dvi"
+  "mnistguide2.log"
+  (rewritten before read)

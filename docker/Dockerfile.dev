@@ -1,0 +1,82 @@
+# =============================================================
+# STM32H753ZI Development Container
+# フル機能の開発環境（ビルド、デバッグ、書き込み対応）
+# =============================================================
+# syntax=docker/dockerfile:1
+
+ARG BASE_IMAGE=python:3.11.7-slim-bookworm
+FROM ${BASE_IMAGE}
+
+LABEL maintainer="your-team@example.com"
+LABEL description="STM32H753ZI Embedded Development"
+LABEL version="2.1"
+
+# versions.env から渡される
+ARG PIO_VERSION=6.1.15
+ARG PIO_PLATFORM_VERSION=17.6.0
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV PLATFORMIO_CORE_DIR=/opt/platformio
+ENV TZ=Asia/Tokyo
+
+# タイムゾーン設定
+RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && \
+    echo $TZ > /etc/timezone
+
+# システム依存パッケージ（最小限）
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    # ビルドツール
+    build-essential \
+    cmake \
+    ninja-build \
+    git \
+    curl \
+    # ARM開発ツール
+    gcc-arm-none-eabi \
+    libnewlib-arm-none-eabi \
+    libstdc++-arm-none-eabi-newlib \
+    gdb-multiarch \
+    # 書き込み・デバッグツール
+    openocd \
+    stlink-tools \
+    # USBアクセス
+    libusb-1.0-0 \
+    usbutils \
+    # シリアル通信
+    minicom \
+    picocom \
+    # ユーティリティ
+    jq \
+    vim \
+    nano \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+# PlatformIO（バージョン固定）
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --no-cache-dir platformio==${PIO_VERSION}
+
+# STM32プラットフォーム事前インストール
+RUN pio pkg install -g -p "ststm32@${PIO_PLATFORM_VERSION}" || true
+
+# ARM64用：システムのgcc-arm-none-eabiをPlatformIOパッケージとして登録
+# PlatformIOのパッケージディレクトリに直接配置
+RUN TOOLCHAIN_DIR=/opt/platformio/packages/toolchain-gccarmnoneeabi && \
+    mkdir -p $TOOLCHAIN_DIR/bin && \
+    # シンボリックリンク作成
+    for tool in gcc g++ ar as nm objcopy objdump ranlib size strip gdb ld; do \
+        ln -sf /usr/bin/arm-none-eabi-$tool $TOOLCHAIN_DIR/bin/arm-none-eabi-$tool 2>/dev/null || true; \
+    done && \
+    # package.json作成（PlatformIO形式）
+    echo '{"name": "toolchain-gccarmnoneeabi", "version": "1.120201.0", "description": "System ARM GCC for ARM64", "system": ["linux_aarch64", "linux_x86_64", "linux_armv7l"]}' \
+    > $TOOLCHAIN_DIR/package.json
+
+# 作業ディレクトリ
+WORKDIR /workspace/firmware
+
+# エントリーポイント
+COPY docker/scripts/entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+ENTRYPOINT ["/entrypoint.sh"]
+CMD ["bash"]

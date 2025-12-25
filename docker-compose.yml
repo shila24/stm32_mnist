@@ -1,0 +1,61 @@
+# =============================================================
+# STM32H753ZI Docker Compose - Base Configuration
+# 全OS・CI共通（USB/privilegedなし）
+# =============================================================
+
+services:
+  # ===========================================
+  # 開発環境（ビルド/デバッグ/書き込み/テスト）
+  # ===========================================
+  dev:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.dev
+      args:
+        - BASE_IMAGE=${BASE_IMAGE:-python:3.11.7-slim-bookworm}
+        - PIO_VERSION=${PIO_VERSION:-6.1.15}
+        - PIO_PLATFORM_VERSION=${PIO_PLATFORM_VERSION:-17.6.0}
+    container_name: stm32-dev
+    env_file:
+      - versions.env
+    volumes:
+      - .:/workspace
+      - platformio-cache:/opt/platformio
+    environment:
+      - PLATFORMIO_CORE_DIR=/opt/platformio
+    working_dir: /workspace/firmware
+    stdin_open: true
+    tty: true
+    networks:
+      - stm32-net
+
+  # ===========================================
+  # NN学習環境（オプション・オンデマンド）
+  # ===========================================
+  train:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.train
+      args:
+        - BASE_IMAGE=${BASE_IMAGE:-python:3.11.7-slim-bookworm}
+        - TF_VERSION=${TF_VERSION:-2.15.0}
+        - NUMPY_VERSION=${NUMPY_VERSION:-1.26.3}
+    container_name: stm32-train
+    env_file:
+      - versions.env
+    volumes:
+      - ./nn:/workspace/nn
+      - ./firmware/app:/workspace/firmware/app
+    working_dir: /workspace/nn
+    profiles:
+      - ml
+    networks:
+      - stm32-net
+
+volumes:
+  platformio-cache:
+    name: stm32-pio-cache
+
+networks:
+  stm32-net:
+    driver: bridge

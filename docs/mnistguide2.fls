@@ -1,0 +1,8 @@
+PWD /Users/shirakuratatsuhiro/vscode/srm32mnist/docs
+INPUT /usr/local/texlive/2024/texmf.cnf
+INPUT /usr/local/texlive/2024/texmf-dist/web2c/texmf.cnf
+INPUT /usr/local/texlive/2024/texmf.cnf
+INPUT /usr/local/texlive/2024/texmf-dist/web2c/texmf.cnf
+INPUT /usr/local/texlive/2024/texmf-var/web2c/euptex/platex.fmt
+INPUT /Users/shirakuratatsuhiro/vscode/srm32mnist/docs/mnistguide2.tex
+OUTPUT mnistguide2.log

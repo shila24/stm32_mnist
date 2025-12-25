@@ -1,0 +1,56 @@
+# Build artifacts
+.pio/
+build/
+*.o
+*.elf
+*.bin
+*.hex
+*.map
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+ENV/
+.eggs/
+*.egg-info/
+dist/
+
+# Training data and models (large files)
+training/data/
+training/models/checkpoints/*.pt
+!training/models/checkpoints/.gitkeep
+
+# Generated files
+firmware/lib/nn_inference/weights.h
+versions.env
+
+# Logs
+logs/
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+.docker/
+
+# Temporary
+*.tmp
+*.temp
+.cache/
+
+# Claude
+.claude/

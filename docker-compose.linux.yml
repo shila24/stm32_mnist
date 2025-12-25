@@ -1,0 +1,19 @@
+# =============================================================
+# Linux / WSL2 専用設定（USB アクセス）
+# 使用方法:
+#   docker compose -f docker-compose.yml \
+#                  -f docker-compose.linux.yml \
+#                  run --rm dev bash
+# =============================================================
+
+services:
+  dev:
+    # USBデバイスへのアクセス
+    devices:
+      - /dev/bus/usb:/dev/bus/usb
+    # dialoutグループ（シリアルポートアクセス用）
+    group_add:
+      - dialout
+    # デバッグに必要な権限
+    cap_add:
+      - SYS_PTRACE

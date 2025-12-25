@@ -1,0 +1,38 @@
+# =============================================================
+# NN Training Container（組み込み環境と完全分離）
+# TensorFlow + Python ML環境
+# =============================================================
+# syntax=docker/dockerfile:1
+
+ARG BASE_IMAGE=python:3.11.7-slim-bookworm
+FROM ${BASE_IMAGE}
+
+LABEL maintainer="your-team@example.com"
+LABEL description="STM32H753ZI NN Training Environment"
+LABEL version="2.1"
+
+ARG TF_VERSION=2.15.0
+ARG NUMPY_VERSION=1.26.3
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# ML用依存パッケージ
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    git \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+# Python ML パッケージ（バージョン固定）
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --no-cache-dir \
+    tensorflow==${TF_VERSION} \
+    numpy==${NUMPY_VERSION} \
+    scikit-learn==1.4.0 \
+    matplotlib==3.8.2 \
+    pandas==2.1.4
+
+WORKDIR /workspace/nn
+
+# デフォルトコマンド：学習スクリプト実行
+CMD ["python", "training/train.py"]

@@ -1,0 +1,35 @@
+# =============================================================
+# STM32H753ZI Project - Version Pinning
+# このファイルが全コンポーネントの唯一の真実（Single Source of Truth）
+# =============================================================
+
+docker:
+  base_image: "python:3.11.7-slim-bookworm"
+
+toolchain:
+  gcc_arm_none_eabi: "15:12.2.rel1-1"
+
+platformio:
+  core: "6.1.15"
+  platform_ststm32: "17.6.0"
+
+# コミットSHAで固定（HEADは絶対に使用しない）
+tflite_micro:
+  repo: "https://github.com/tensorflow/tflite-micro.git"
+  commit: "f050d4b28e59b586813c5860648a58dc54926d22"
+
+cmsis_nn:
+  repo: "https://github.com/ARM-software/CMSIS-NN.git"
+  tag: "v4.1.0"
+
+renode:
+  version: "1.14.0"
+  sha256: "a1b2c3d4e5f6..."  # 実際のハッシュに置換
+
+unity_test:
+  repo: "https://github.com/ThrowTheSwitch/Unity.git"
+  tag: "v2.5.2"
+
+python:
+  tensorflow: "2.15.0"
+  numpy: "1.26.3"
