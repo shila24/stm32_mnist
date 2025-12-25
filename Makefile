@@ -6,7 +6,9 @@
         docker-build docker-build-train \
         dev dev-up dev-attach dev-down dev-restart dev-logs status \
         dev-linux build build-dbg build-cpp build-cpp-dbg build-nn \
-        flash flash-host test sils train convert clean rebuild
+        flash flash-host test sils train convert clean rebuild \
+        train-mnist export-mnist build-mnist flash-mnist test-mnist \
+        validate-python validate-c
 
 # Docker Compose コマンド
 COMPOSE := docker compose
@@ -53,12 +55,21 @@ help:
 	@echo "テスト:"
 	@echo "  make test          - ユニットテスト"
 	@echo "  make sils          - SILS実行"
+	@echo "  make validate-python - Python検証（trainコンテナ）"
+	@echo "  make validate-c      - Cネイティブテスト（devコンテナ）"
 	@echo ""
 	@echo "NN（機械学習）:"
 	@echo "  make train         - NNモデル学習"
 	@echo "  make convert       - TFLiteモデルをC変換"
 	@echo ""
-	@echo "メンテナンス:"
+	@echo "MNIST推論:"
+	@echo "  make train-mnist   - MNIST学習（trainコンテナ）"
+	@echo "  make export-mnist  - 重みエクスポート（trainコンテナ）"
+	@echo "  make build-mnist   - MNISTビルド（devコンテナ）"
+	@echo "  make flash-mnist   - MNIST書き込み（macOS）"
+	@echo "  make test-mnist    - 推論テスト・ログ記録"
+	@echo ""
+	@echo "メンテナンス:
 	@echo "  make clean         - ビルド成果物削除"
 	@echo "  make rebuild       - コンテナ再ビルド"
 	@echo ""
@@ -188,6 +199,44 @@ train:
 
 convert:
 	$(COMPOSE) --profile ml run --rm train python converter/tflite_to_c.py
+
+# ===========================================
+# MNIST推論
+# ===========================================
+train-mnist:
+	@echo "=== Training MNIST model ==="
+	$(COMPOSE) --profile ml run --rm -w /workspace/training train \
+		uv run python -m src.train_mnist --epochs 20
+
+export-mnist:
+	@echo "=== Exporting MNIST weights ==="
+	$(COMPOSE) --profile ml run --rm -w /workspace/training train \
+		uv run python -m src.export models/checkpoints/mnist_model.pt \
+		-o ../firmware/lib/nn_inference/weights.h
+
+build-mnist:
+	@echo "=== Building MNIST firmware ==="
+	$(COMPOSE) run --rm dev pio run -e mnist
+
+flash-mnist:
+	@if [ ! -f firmware/.pio/build/mnist/firmware.bin ]; then \
+		echo "Error: firmware.bin not found. Run 'make build-mnist' first."; \
+		exit 1; \
+	fi
+	st-flash write firmware/.pio/build/mnist/firmware.bin 0x08000000
+
+test-mnist:
+	@echo "=== Running MNIST inference test ==="
+	python scripts/test_inference.py --samples 20
+
+validate-python:
+	@echo "=== Validating MNIST model (Python) ==="
+	$(COMPOSE) --profile ml run --rm -w /workspace/training train \
+		uv run python -m src.validate
+
+validate-c:
+	@echo "=== Running C native tests ==="
+	$(COMPOSE) run --rm dev pio test -e native_test
 
 # ===========================================
 # メンテナンス

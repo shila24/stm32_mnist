@@ -37,16 +37,12 @@ services:
       context: .
       dockerfile: docker/Dockerfile.train
       args:
-        - BASE_IMAGE=${BASE_IMAGE:-python:3.11.7-slim-bookworm}
-        - TF_VERSION=${TF_VERSION:-2.15.0}
-        - NUMPY_VERSION=${NUMPY_VERSION:-1.26.3}
+        - BASE_IMAGE=${BASE_IMAGE:-python:3.11-slim-bookworm}
     container_name: stm32-train
-    env_file:
-      - versions.env
     volumes:
-      - ./nn:/workspace/nn
-      - ./firmware/app:/workspace/firmware/app
-    working_dir: /workspace/nn
+      - ./training:/workspace/training
+      - ./firmware/lib/nn_inference:/workspace/firmware/lib/nn_inference
+    working_dir: /workspace/training
     profiles:
       - ml
     networks:

@@ -1,38 +1,42 @@
 # =============================================================
 # NN Training Container（組み込み環境と完全分離）
-# TensorFlow + Python ML環境
+# PyTorch + Python ML環境 (uv)
 # =============================================================
 # syntax=docker/dockerfile:1
 
-ARG BASE_IMAGE=python:3.11.7-slim-bookworm
+ARG BASE_IMAGE=python:3.11-slim-bookworm
 FROM ${BASE_IMAGE}
 
-LABEL maintainer="your-team@example.com"
+LABEL maintainer="kklab"
 LABEL description="STM32H753ZI NN Training Environment"
-LABEL version="2.1"
-
-ARG TF_VERSION=2.15.0
-ARG NUMPY_VERSION=1.26.3
+LABEL version="3.0"
 
 ENV DEBIAN_FRONTEND=noninteractive
+ENV UV_SYSTEM_PYTHON=1
 
-# ML用依存パッケージ
+# Install uv and system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     git \
+    curl \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-# Python ML パッケージ（バージョン固定）
-RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install --no-cache-dir \
-    tensorflow==${TF_VERSION} \
-    numpy==${NUMPY_VERSION} \
-    scikit-learn==1.4.0 \
-    matplotlib==3.8.2 \
-    pandas==2.1.4
+# Install uv
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
-WORKDIR /workspace/nn
+WORKDIR /workspace/training
 
-# デフォルトコマンド：学習スクリプト実行
-CMD ["python", "training/train.py"]
+# Copy pyproject.toml first for dependency caching
+COPY training/pyproject.toml ./
+
+# Install dependencies using uv sync
+RUN uv sync
+
+# Copy source code
+COPY training/src ./src
+
+WORKDIR /workspace/training
+
+# Default command
+CMD ["uv", "run", "python", "-m", "src.train_mnist"]
