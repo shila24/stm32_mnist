@@ -1,3 +1,98 @@
+\documentclass[10pt,a4paper]{jsarticle}
+\usepackage[dvipdfmx]{graphicx}
+\usepackage[dvipdfmx,table]{xcolor}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{colortbl}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\usepackage{listings}
+\usepackage{url}
+\usepackage{ascmac}
+\usepackage[dvipdfmx, colorlinks=true, linkcolor=black, urlcolor=blue, citecolor=black, linktoc=all]{hyperref}
+\geometry{margin=2.5cm}
+
+\definecolor{sectioncolor}{RGB}{44,62,80}
+\definecolor{codebackground}{RGB}{245,245,245}
+\definecolor{codeborder}{RGB}{200,200,200}
+\definecolor{warningbg}{RGB}{255,243,205}
+\definecolor{successbg}{RGB}{212,237,218}
+\definecolor{infobg}{RGB}{217,237,247}
+\definecolor{dangerbg}{RGB}{248,215,218}
+\definecolor{cppkeyword}{RGB}{0,0,180}
+\definecolor{cppstring}{RGB}{163,21,21}
+\definecolor{cppcomment}{RGB}{0,128,0}
+\definecolor{cpppreproc}{RGB}{128,0,128}
+\definecolor{tableheader}{RGB}{230,230,230}
+
+\lstset{
+    backgroundcolor=\color{codebackground},
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{codeborder},
+    xleftmargin=0.3cm,
+    framexleftmargin=0.3cm,
+    numbers=none,
+    showstringspaces=false,
+    tabsize=4,
+    columns=fullflexible,
+    keepspaces=true
+}
+
+\lstdefinestyle{cpp}{language=C++,keywordstyle=\color{cppkeyword}\bfseries,stringstyle=\color{cppstring},commentstyle=\color{cppcomment},directivestyle=\color{cpppreproc},morekeywords={nullptr,override,final,noexcept,constexpr,uint8_t,uint16_t,uint32_t,int8_t,int16_t,int32_t,size_t,float32_t,index_t,action_t,Vector,Matrix,InferenceResult}}
+\lstdefinestyle{bash}{language=bash,basicstyle=\ttfamily\small,commentstyle=\color{cppcomment}}
+\lstdefinestyle{python}{language=Python,basicstyle=\ttfamily\small,keywordstyle=\color{cppkeyword}\bfseries,stringstyle=\color{cppstring},commentstyle=\color{cppcomment}}
+
+\titleformat{\section}{\Large\bfseries\color{sectioncolor}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{sectioncolor}}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{sectioncolor}}{\thesubsubsection}{1em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small STM32H753ZI NN推論実装ガイド Part 2}
+\rhead{\small XOR〜MNIST編}
+\rfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\tcbuselibrary{skins,breakable}
+\newtcolorbox{notebox}{colback=infobg,colframe=infobg!80!black,fonttitle=\bfseries,title=Note,breakable}
+\newtcolorbox{warningbox}{colback=warningbg,colframe=warningbg!80!black,fonttitle=\bfseries,title=Warning,breakable}
+\newtcolorbox{tipbox}{colback=successbg,colframe=successbg!80!black,fonttitle=\bfseries,title=Tip,breakable}
+\newtcolorbox{dangerbox}{colback=dangerbg,colframe=dangerbg!80!black,fonttitle=\bfseries,title=Important,breakable}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{3cm}
+    {\Huge\bfseries STM32H753ZI NN推論実装ガイド}\\[0.5cm]
+    {\LARGE Part 2: XOR〜MNIST実装手順}\\[2cm]
+    {\large Version 1.0}\\[3cm]
+
+    \begin{tabular}{ll}
+        \textbf{文書番号} & GUIDE-STM32H753-NN-MNIST-002 \\
+        \textbf{作成日} & \today \\
+        \textbf{対象ハードウェア} & NUCLEO-H753ZI (STM32H753ZIT6) \\
+        \textbf{関連文書} & mnistguide.tex (Part 1) \\
+    \end{tabular}
+
+    \vfill
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
 %==============================================================================
 \section{Step 1: XOR検証}
 %==============================================================================
@@ -519,3 +614,5 @@ make test-stm32              # STM32推論テスト
 make pipeline-xor            # XOR全工程
 make pipeline-mnist          # MNIST全工程
 \end{lstlisting}
+
+\end{document}

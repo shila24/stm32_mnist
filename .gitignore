@@ -59,3 +59,23 @@ CLAUDE.md
 # uv
 .python-version
 uv.lock
+
+# LaTeX auxiliary files
+docs/*.aux
+docs/*.log
+docs/*.out
+docs/*.toc
+docs/*.fdb_latexmk
+docs/*.fls
+docs/*.synctex.gz
+docs/*.dvi
+docs/*.bbl
+docs/*.blg
+docs/*.idx
+docs/*.ilg
+docs/*.ind
+docs/*.lof
+docs/*.lot
+docs/*.nav
+docs/*.snm
+docs/*.vrb

@@ -7,7 +7,8 @@
         dev dev-up dev-attach dev-down dev-restart dev-logs status \
         dev-linux build build-dbg build-cpp build-cpp-dbg build-nn \
         flash flash-host test sils train convert clean rebuild \
-        train-mnist export-mnist build-mnist flash-mnist test-mnist
+        train-mnist export-mnist build-mnist flash-mnist test-mnist \
+        validate-python validate-c
 
 # Docker Compose コマンド
 COMPOSE := docker compose
@@ -54,6 +55,8 @@ help:
 	@echo "テスト:"
 	@echo "  make test          - ユニットテスト"
 	@echo "  make sils          - SILS実行"
+	@echo "  make validate-python - Python検証（trainコンテナ）"
+	@echo "  make validate-c      - Cネイティブテスト（devコンテナ）"
 	@echo ""
 	@echo "NN（機械学習）:"
 	@echo "  make train         - NNモデル学習"
@@ -225,6 +228,15 @@ flash-mnist:
 test-mnist:
 	@echo "=== Running MNIST inference test ==="
 	python scripts/test_inference.py --samples 20
+
+validate-python:
+	@echo "=== Validating MNIST model (Python) ==="
+	$(COMPOSE) --profile ml run --rm -w /workspace/training train \
+		uv run python -m src.validate
+
+validate-c:
+	@echo "=== Running C native tests ==="
+	$(COMPOSE) run --rm dev pio test -e native_test
 
 # ===========================================
 # メンテナンス

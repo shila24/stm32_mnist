@@ -41,6 +41,8 @@ def train_mnist(
     learning_rate: float = 0.001,
     device: str = "cpu",
     save_dir: str = "models/checkpoints",
+    dropout: float = 0.2,
+    weight_decay: float = 1e-4,
 ) -> float:
     """Train MNIST model"""
     device = torch.device(device)
@@ -57,6 +59,7 @@ def train_mnist(
         hidden_dims=[128, 64],
         output_dim=10,
         activation="relu",
+        dropout=dropout,
     )
     model = MLP(config).to(device)
 
@@ -66,7 +69,7 @@ def train_mnist(
 
     # Loss and optimizer
     criterion = nn.CrossEntropyLoss()
-    optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
+    optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate, weight_decay=weight_decay)
 
     best_accuracy = 0.0
 
@@ -143,6 +146,18 @@ def main():
         default="models/checkpoints",
         help="Directory to save model",
     )
+    parser.add_argument(
+        "--dropout",
+        type=float,
+        default=0.2,
+        help="Dropout rate (0 to disable)",
+    )
+    parser.add_argument(
+        "--weight-decay",
+        type=float,
+        default=1e-4,
+        help="Weight decay (L2 regularization)",
+    )
 
     args = parser.parse_args()
 
@@ -152,6 +167,8 @@ def main():
         learning_rate=args.lr,
         device=args.device,
         save_dir=args.save_dir,
+        dropout=args.dropout,
+        weight_decay=args.weight_decay,
     )
 
 

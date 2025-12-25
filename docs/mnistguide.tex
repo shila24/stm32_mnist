@@ -470,7 +470,8 @@ def export_model(model, output_path, prefix=""):
     Path(output_path).write_text("\n".join(lines))
 \end{lstlisting}
 
-% Part 2をインクルード（別ファイルとしてコンパイルする場合はコメントアウト）
-\input{STM32H753ZI_NN_MNIST_Guide_Part2_body}
+% Part 2は mnistguide2.tex として独立してコンパイル可能
+% 結合する場合は以下をアンコメント:
+% \input{mnistguide2_body}
 
 \end{document}
