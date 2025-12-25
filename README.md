@@ -87,6 +87,195 @@ stm32h753zi-project/
 | WSL2 | ✅ 可能 | usbipd-win設定後、`make dev-linux`を使用 |
 | CI | ❌ 不可 | ビルド・テストのみ |
 
+## 🧠 MNIST推論システム
+
+STM32H753ZI上でMNISTの手書き数字認識を行うシステムです。
+
+### アーキテクチャ
+
+```
+Python (PyTorch)     →     C Header     →     STM32
+  学習・検証         重みエクスポート        推論実行
+```
+
+- **モデル**: MLP (784 → 128 → 64 → 10)
+- **精度**: 98.03% (テストデータ 10,000サンプル)
+- **サイズ**: Flash 473KB, RAM 16KB
+
+### クイックスタート (Makeを使用)
+
+```bash
+# 1. Docker環境構築
+make docker-build        # devコンテナ
+make docker-build-train  # trainコンテナ
+
+# 2. MNIST学習 → 検証 → ビルド → テスト
+make train-mnist         # 学習 (20エポック)
+make validate-python     # Python検証
+make export-mnist        # 重みエクスポート
+make build-mnist         # Cビルド
+make validate-c          # Cネイティブテスト
+
+# 3. STM32に書き込み（マイコン接続後）
+make flash-mnist         # Linux/WSL2
+make flash-mnist-host    # macOS
+```
+
+### Docker Compose直接操作
+
+Makeを使わずにDocker Composeで直接操作する場合：
+
+#### コンテナビルド
+
+```bash
+# 開発環境 (dev)
+docker compose build dev
+
+# 学習環境 (train) - profileが必要
+docker compose --profile ml build train
+```
+
+#### trainコンテナ（学習・検証・エクスポート）
+
+```bash
+# 対話モードで起動
+docker compose --profile ml run --rm train bash
+
+# コンテナ内で実行
+uv run python -m src.train_mnist --epochs 20
+uv run python -m src.validate
+uv run python -m src.export models/checkpoints/mnist_model.pt -o ../firmware/lib/nn_inference/weights.h
+```
+
+ワンライナーで実行する場合：
+
+```bash
+# 学習
+docker compose --profile ml run --rm -w /workspace/training train \
+    uv run python -m src.train_mnist --epochs 20
+
+# 検証
+docker compose --profile ml run --rm -w /workspace/training train \
+    uv run python -m src.validate
+
+# 重みエクスポート
+docker compose --profile ml run --rm -w /workspace/training train \
+    uv run python -m src.export models/checkpoints/mnist_model.pt \
+    -o ../firmware/lib/nn_inference/weights.h
+```
+
+#### devコンテナ（ビルド・テスト）
+
+```bash
+# 対話モードで起動
+docker compose run --rm dev bash
+
+# コンテナ内で実行
+pio run -e mnist           # ビルド
+pio test -e native_test    # ネイティブテスト
+pio run -e mnist -t upload # 書き込み (Linux/WSL2のみ)
+```
+
+ワンライナーで実行する場合：
+
+```bash
+# ビルド
+docker compose run --rm dev pio run -e mnist
+
+# テスト
+docker compose run --rm dev pio test -e native_test
+```
+
+#### docker compose exec（常駐コンテナで開発）
+
+コンテナをバックグラウンドで起動し、対話シェルで作業する方式：
+
+```bash
+# 1. コンテナをバックグラウンドで起動
+docker compose --profile ml up -d
+
+# 2. trainコンテナに入る
+docker compose exec train bash
+
+# (trainコンテナ内)
+uv run python -m src.train_mnist --epochs 20
+uv run python -m src.validate
+uv run python -m src.export models/checkpoints/mnist_model.pt -o ../firmware/lib/nn_inference/weights.h
+exit
+
+# 3. devコンテナに入る
+docker compose exec dev bash
+
+# (devコンテナ内)
+pio run -e mnist
+pio test -e native_test
+exit
+
+# 4. コンテナ停止
+docker compose --profile ml down
+```
+
+**run vs exec の違い:**
+| 方式 | 特徴 | 用途 |
+|-----|------|------|
+| `run --rm` | 毎回コンテナ作成・破棄 | CI/単発実行 |
+| `exec` | 起動中コンテナで実行 | 開発作業（高速・状態維持） |
+
+### コマンドオプション
+
+#### 学習オプション
+
+```bash
+uv run python -m src.train_mnist \
+    --epochs 20 \
+    --batch-size 64 \
+    --lr 0.001 \
+    --device cpu \
+    --dropout 0.2 \
+    --weight-decay 1e-4
+```
+
+#### 検証オプション
+
+```bash
+uv run python -m src.validate models/checkpoints/mnist_model.pt --single
+```
+
+- `--single`: 単一サンプルの詳細な確率分布を表示
+
+### ファイル構成
+
+```
+training/
+├── src/
+│   ├── train_mnist.py    # 学習スクリプト
+│   ├── validate.py       # 検証スクリプト
+│   ├── export.py         # 重みエクスポート
+│   └── models/
+│       └── mlp.py        # MLPモデル定義
+├── models/
+│   └── checkpoints/
+│       └── mnist_model.pt  # 学習済みモデル
+└── pyproject.toml        # Python依存関係 (uv)
+
+firmware/
+├── app/src/
+│   └── main_mnist.c      # STM32メインアプリ
+├── lib/nn_inference/
+│   ├── nn_inference.c/h  # 推論エンジン
+│   ├── nn_layers.h       # レイヤー実装
+│   └── weights.h         # エクスポートされた重み
+└── test/
+    └── test_nn_inference/
+        └── test_nn_layers.c  # Cネイティブテスト
+```
+
+### 精度について
+
+- **学習時の精度**: テストデータ（10,000サンプル）で評価
+- **Python検証**: 保存されたモデルをテストデータで再評価
+- **Cネイティブテスト**: レイヤー単位の単体テスト（13テスト）
+
 ## 📚 ドキュメント
 
 詳細な手順は `docs/` ディレクトリを参照してください。

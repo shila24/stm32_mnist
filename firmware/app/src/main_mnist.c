@@ -7,6 +7,7 @@
 
 #include "stm32h7xx_hal.h"
 #include "nn_inference.h"
+#include "weights.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>

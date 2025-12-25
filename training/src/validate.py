@@ -15,6 +15,9 @@ from torchvision import datasets, transforms
 
 from .models.mlp import MLP, MLPConfig
 
+# Register MLPConfig as safe for torch.load (PyTorch 2.6+)
+torch.serialization.add_safe_globals([MLPConfig])
+
 
 def load_test_data(batch_size: int = 64, data_dir: str = "./data") -> DataLoader:
     """Load MNIST test dataset"""
