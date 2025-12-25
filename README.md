@@ -103,7 +103,7 @@ Python (PyTorch)     →     C Header     →     STM32
 | モデル | 構造 | パラメータ数 | 精度 | Flash | 備考 |
 |--------|------|-------------|------|-------|------|
 | **MLP** | 784 → 128 → 64 → 10 | 109,386 | ~98% | 427KB | STM32実装済み |
-| **CNN** | Conv(8,16) → FC(32) → 10 | 14,410 | ~98.5% | 56KB | Python学習のみ |
+| **CNN** | Conv(8,16) → FC(32) → 10 | 14,410 | ~98.5% | 56KB | STM32実装済み |
 
 ### クイックスタート (Makeを使用)
 
@@ -124,18 +124,22 @@ make flash-mnist         # Linux/WSL2
 make flash-mnist-host    # macOS
 ```
 
-### CNN版 (実験的)
+### CNN版
 
-CNNはより少ないパラメータで高い精度を達成できます。現在はPython学習のみ対応。
+CNNはより少ないパラメータで高い精度を達成できます。
 
 ```bash
-# CNN学習・検証
+# CNN学習 → 検証 → ビルド → テスト
 make train-mnist-cnn     # CNN学習 (20エポック)
 make validate-python-cnn # Python検証
 make export-mnist-cnn    # 重みエクスポート (weights_cnn.h)
-```
+make build-mnist-cnn     # Cビルド
+make validate-c-cnn      # Cネイティブテスト
 
-> **Note**: CNN版のC推論コードは今後実装予定です。
+# STM32に書き込み
+make flash-mnist-cnn     # Linux/WSL2
+make flash-mnist-cnn-host # macOS
+```
 
 ### Docker Compose直接操作
 
@@ -160,7 +164,7 @@ docker compose --profile ml run --rm train bash
 # コンテナ内で実行
 uv run python -m src.train_mnist --epochs 20
 uv run python -m src.validate
-uv run python -m src.export models/checkpoints/mnist_model.pt -o ../firmware/lib/nn_inference/weights.h
+uv run python -m src.export models/checkpoints/mnist_mlp.pt -o ../firmware/lib/nn_inference/weights_mlp.h
 ```
 
 ワンライナーで実行する場合：
@@ -187,19 +191,23 @@ docker compose --profile ml run --rm -w /workspace/training train \
 docker compose run --rm dev bash
 
 # コンテナ内で実行
-pio run -e mnist           # ビルド
-pio test -e native_test    # ネイティブテスト
-pio run -e mnist -t upload # 書き込み (Linux/WSL2のみ)
+pio run -e mnist_mlp           # MLPビルド
+pio run -e mnist_cnn           # CNNビルド
+pio test -e native_test_mlp    # MLPネイティブテスト
+pio test -e native_test_cnn    # CNNネイティブテスト
+pio run -e mnist_mlp -t upload # 書き込み (Linux/WSL2のみ)
 ```
 
 ワンライナーで実行する場合：
 
 ```bash
 # ビルド
-docker compose run --rm dev pio run -e mnist
+docker compose run --rm dev pio run -e mnist_mlp      # MLP
+docker compose run --rm dev pio run -e mnist_cnn      # CNN
 
 # テスト
-docker compose run --rm dev pio test -e native_test
+docker compose run --rm dev pio test -e native_test_mlp  # MLP
+docker compose run --rm dev pio test -e native_test_cnn  # CNN
 ```
 
 #### docker compose exec（常駐コンテナで開発）
@@ -216,15 +224,17 @@ docker compose exec train bash
 # (trainコンテナ内)
 uv run python -m src.train_mnist --epochs 20
 uv run python -m src.validate
-uv run python -m src.export models/checkpoints/mnist_model.pt -o ../firmware/lib/nn_inference/weights.h
+uv run python -m src.export models/checkpoints/mnist_mlp.pt -o ../firmware/lib/nn_inference/weights_mlp.h
 exit
 
 # 3. devコンテナに入る
 docker compose exec dev bash
 
 # (devコンテナ内)
-pio run -e mnist
-pio test -e native_test
+pio run -e mnist_mlp           # MLPビルド
+pio run -e mnist_cnn           # CNNビルド
+pio test -e native_test_mlp    # MLPテスト
+pio test -e native_test_cnn    # CNNテスト
 exit
 
 # 4. コンテナ停止
@@ -268,19 +278,24 @@ training/
 │   ├── validate.py       # 検証スクリプト
 │   ├── export.py         # 重みエクスポート
 │   └── models/
-│       └── mlp.py        # MLPモデル定義
+│       ├── mlp.py        # MLPモデル定義
+│       └── cnn.py        # CNNモデル定義
 ├── models/
 │   └── checkpoints/
-│       └── mnist_model.pt  # 学習済みモデル
+│       ├── mnist_mlp.pt    # MLP学習済みモデル
+│       └── mnist_cnn.pt    # CNN学習済みモデル
 └── pyproject.toml        # Python依存関係 (uv)
 
 firmware/
 ├── app/src/
 │   └── main_mnist.c      # STM32メインアプリ
 ├── lib/nn_inference/
-│   ├── nn_inference.c/h  # 推論エンジン
-│   ├── nn_layers.h       # レイヤー実装
-│   └── weights.h         # エクスポートされた重み
+│   ├── nn_inference.c/h      # 推論エンジン（共通）
+│   ├── nn_inference_mlp.c    # MLP推論実装
+│   ├── nn_inference_cnn.c    # CNN推論実装
+│   ├── nn_layers.h           # レイヤー実装
+│   ├── weights_mlp.h         # MLP重み
+│   └── weights_cnn.h         # CNN重み
 └── test/
     └── test_nn_inference/
         └── test_nn_layers.c  # Cネイティブテスト
