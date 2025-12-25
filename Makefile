@@ -240,8 +240,11 @@ flash-mnist:
 	st-flash write firmware/.pio/build/mnist_mlp/firmware.bin 0x08000000
 
 test-mnist:
-	@echo "=== Running MNIST inference test ==="
-	python scripts/test_inference.py --samples 20
+	@echo "=== Running MNIST inference test (Host) ==="
+	@echo "Note: Runs on host (requires: pip install pyserial torch torchvision)"
+	@echo "      STM32 must be connected via USB"
+	@python3 -c "import serial" 2>/dev/null || (echo "Error: pyserial not installed. Run: pip install pyserial" && exit 1)
+	python3 scripts/test_inference.py --samples 20
 
 validate-python:
 	@echo "=== Validating MNIST MLP model (Python) ==="

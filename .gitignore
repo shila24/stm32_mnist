@@ -27,10 +27,13 @@ training/models/checkpoints/*.pt
 
 # Generated files
 firmware/lib/nn_inference/weights.h
+firmware/lib/nn_inference/weights_mlp.h
+firmware/lib/nn_inference/weights_cnn.h
 versions.env
 
 # Logs
-logs/
+logs/*
+!logs/.gitkeep
 *.log
 
 # IDE

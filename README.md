@@ -307,6 +307,48 @@ firmware/
 - **Python検証**: 保存されたモデルをテストデータで再評価
 - **Cネイティブテスト**: レイヤー単位の単体テスト（13テスト）
 
+### STM32シリアル推論テスト
+
+STM32に書き込んだモデルに対して、シリアル通信で推論テストを実行できます。
+
+#### 前提条件
+
+```bash
+# ホストPCにpyserialをインストール
+pip install pyserial torch torchvision
+```
+
+#### テスト実行
+
+```bash
+# STM32をUSB接続後
+make test-mnist                    # 20サンプルでテスト
+
+# または直接実行
+python scripts/test_inference.py --port /dev/tty.usbmodem* --samples 50
+```
+
+#### オプション
+
+| オプション | 短縮 | デフォルト | 説明 |
+|-----------|------|-----------|------|
+| --port | -p | /dev/tty.usbmodem* | シリアルポート |
+| --samples | -n | 10 | テストサンプル数 |
+| --log | -l | logs/inference_log_*.txt | ログファイル |
+| --no-bench | - | false | ベンチマークをスキップ |
+
+#### ログ出力例
+
+```
+[  1] Label=7, Pred=7, Conf=0.9823, Time=1245us [OK]
+[  2] Label=2, Pred=2, Conf=0.9567, Time=1198us [OK]
+...
+Accuracy: 10/10 (100.0%)
+Average inference time: 1215.3 us
+```
+
+詳細なプロトコル仕様は `docs/MNIST_Serial_Protocol_Spec.md` を参照してください。
+
 ## 📚 ドキュメント
 
 詳細な手順は `docs/` ディレクトリを参照してください。

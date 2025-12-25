@@ -7,7 +7,15 @@
 
 #include "stm32h7xx_hal.h"
 #include "nn_inference.h"
-#include "weights.h"
+
+/* Include model-specific weights */
+#if defined(USE_MLP_MODEL)
+#include "weights_mlp.h"
+#elif defined(USE_CNN_MODEL)
+#include "weights_cnn.h"
+#else
+#error "Define USE_MLP_MODEL or USE_CNN_MODEL"
+#endif
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
