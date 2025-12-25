@@ -60,7 +60,8 @@ CLAUDE.md
 .python-version
 uv.lock
 
-# LaTeX auxiliary files
+# LaTeX (only pdf and md should be committed)
+docs/*.tex
 docs/*.aux
 docs/*.log
 docs/*.out
