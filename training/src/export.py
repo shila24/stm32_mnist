@@ -204,6 +204,9 @@ def export_cnn(checkpoint: dict, output_path: str, prefix: str) -> None:
         f"#define NN_NUM_FC_LAYERS {len(fc_layers)}",
         f"#define NN_OUTPUT_DIM {config.output_dim}",
         "",
+        "/* Input dimension for compatibility with main_mnist.c */",
+        "#define NN_INPUT_DIM (NN_INPUT_CHANNELS * NN_INPUT_HEIGHT * NN_INPUT_WIDTH)",
+        "",
     ]
 
     # Add conv channels defines
