@@ -8,7 +8,9 @@
         dev-linux build build-dbg build-cpp build-cpp-dbg build-nn \
         flash flash-host test sils train convert clean rebuild \
         train-mnist export-mnist build-mnist flash-mnist test-mnist \
-        validate-python validate-c
+        validate-python validate-c \
+        train-mnist-cnn export-mnist-cnn build-mnist-cnn flash-mnist-cnn \
+        validate-python-cnn validate-c-cnn
 
 # Docker Compose コマンド
 COMPOSE := docker compose
@@ -62,12 +64,24 @@ help:
 	@echo "  make train         - NNモデル学習"
 	@echo "  make convert       - TFLiteモデルをC変換"
 	@echo ""
-	@echo "MNIST推論:"
-	@echo "  make train-mnist   - MNIST学習（trainコンテナ）"
-	@echo "  make export-mnist  - 重みエクスポート（trainコンテナ）"
-	@echo "  make build-mnist   - MNISTビルド（devコンテナ）"
-	@echo "  make flash-mnist   - MNIST書き込み（macOS）"
-	@echo "  make test-mnist    - 推論テスト・ログ記録"
+	@echo "MNIST推論 (MLP):"
+	@echo "  make train-mnist     - MLP学習"
+	@echo "  make export-mnist    - MLP重みエクスポート (weights_mlp.h)"
+	@echo "  make build-mnist     - MLPファームウェアビルド"
+	@echo "  make flash-mnist     - MLP書き込み"
+	@echo "  make validate-c      - MLPネイティブテスト"
+	@echo ""
+	@echo "MNIST推論 (CNN):"
+	@echo "  make train-mnist-cnn   - CNN学習"
+	@echo "  make export-mnist-cnn  - CNN重みエクスポート (weights_cnn.h)"
+	@echo "  make build-mnist-cnn   - CNNファームウェアビルド"
+	@echo "  make flash-mnist-cnn   - CNN書き込み"
+	@echo "  make validate-c-cnn    - CNNネイティブテスト"
+	@echo ""
+	@echo "共通:"
+	@echo "  make test-mnist        - 推論テスト・ログ記録"
+	@echo "  make validate-python   - MLP検証（Python）"
+	@echo "  make validate-python-cnn - CNN検証（Python）"
 	@echo ""
 	@echo "メンテナンス:
 	@echo "  make clean         - ビルド成果物削除"
@@ -201,42 +215,76 @@ convert:
 	$(COMPOSE) --profile ml run --rm train python converter/tflite_to_c.py
 
 # ===========================================
-# MNIST推論
+# MNIST推論 (MLP)
 # ===========================================
 train-mnist:
-	@echo "=== Training MNIST model ==="
+	@echo "=== Training MNIST MLP model ==="
 	$(COMPOSE) --profile ml run --rm -w /workspace/training train \
-		uv run python -m src.train_mnist --epochs 20
+		uv run python -m src.train_mnist --model mlp --epochs 20
 
 export-mnist:
-	@echo "=== Exporting MNIST weights ==="
+	@echo "=== Exporting MNIST MLP weights ==="
 	$(COMPOSE) --profile ml run --rm -w /workspace/training train \
-		uv run python -m src.export models/checkpoints/mnist_model.pt \
-		-o ../firmware/lib/nn_inference/weights.h
+		uv run python -m src.export models/checkpoints/mnist_mlp.pt \
+		-o ../firmware/lib/nn_inference/weights_mlp.h
 
 build-mnist:
-	@echo "=== Building MNIST firmware ==="
-	$(COMPOSE) run --rm dev pio run -e mnist
+	@echo "=== Building MNIST MLP firmware ==="
+	$(COMPOSE) run --rm dev pio run -e mnist_mlp
 
 flash-mnist:
-	@if [ ! -f firmware/.pio/build/mnist/firmware.bin ]; then \
+	@if [ ! -f firmware/.pio/build/mnist_mlp/firmware.bin ]; then \
 		echo "Error: firmware.bin not found. Run 'make build-mnist' first."; \
 		exit 1; \
 	fi
-	st-flash write firmware/.pio/build/mnist/firmware.bin 0x08000000
+	st-flash write firmware/.pio/build/mnist_mlp/firmware.bin 0x08000000
 
 test-mnist:
 	@echo "=== Running MNIST inference test ==="
 	python scripts/test_inference.py --samples 20
 
 validate-python:
-	@echo "=== Validating MNIST model (Python) ==="
+	@echo "=== Validating MNIST MLP model (Python) ==="
 	$(COMPOSE) --profile ml run --rm -w /workspace/training train \
-		uv run python -m src.validate
+		uv run python -m src.validate --model mlp
 
 validate-c:
-	@echo "=== Running C native tests ==="
-	$(COMPOSE) run --rm dev pio test -e native_test
+	@echo "=== Running C native tests (MLP) ==="
+	$(COMPOSE) run --rm dev pio test -e native_test_mlp
+
+# ===========================================
+# MNIST推論 (CNN)
+# ===========================================
+train-mnist-cnn:
+	@echo "=== Training MNIST CNN model ==="
+	$(COMPOSE) --profile ml run --rm -w /workspace/training train \
+		uv run python -m src.train_mnist --model cnn --epochs 20
+
+export-mnist-cnn:
+	@echo "=== Exporting MNIST CNN weights ==="
+	$(COMPOSE) --profile ml run --rm -w /workspace/training train \
+		uv run python -m src.export models/checkpoints/mnist_cnn.pt \
+		-o ../firmware/lib/nn_inference/weights_cnn.h
+
+build-mnist-cnn:
+	@echo "=== Building MNIST CNN firmware ==="
+	$(COMPOSE) run --rm dev pio run -e mnist_cnn
+
+flash-mnist-cnn:
+	@if [ ! -f firmware/.pio/build/mnist_cnn/firmware.bin ]; then \
+		echo "Error: firmware.bin not found. Run 'make build-mnist-cnn' first."; \
+		exit 1; \
+	fi
+	st-flash write firmware/.pio/build/mnist_cnn/firmware.bin 0x08000000
+
+validate-python-cnn:
+	@echo "=== Validating MNIST CNN model (Python) ==="
+	$(COMPOSE) --profile ml run --rm -w /workspace/training train \
+		uv run python -m src.validate --model cnn
+
+validate-c-cnn:
+	@echo "=== Running C native tests (CNN) ==="
+	$(COMPOSE) run --rm dev pio test -e native_test_cnn
 
 # ===========================================
 # メンテナンス

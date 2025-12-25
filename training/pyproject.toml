@@ -22,8 +22,8 @@ dev = [
 train-mnist = "src.train_mnist:main"
 export-weights = "src.export:main"
 
-[tool.uv]
-dev-dependencies = [
+[dependency-groups]
+dev = [
     "pytest>=7.3.0",
     "ruff>=0.1.0",
 ]

@@ -98,9 +98,12 @@ Python (PyTorch)     →     C Header     →     STM32
   学習・検証         重みエクスポート        推論実行
 ```
 
-- **モデル**: MLP (784 → 128 → 64 → 10)
-- **精度**: 98.03% (テストデータ 10,000サンプル)
-- **サイズ**: Flash 473KB, RAM 16KB
+### 利用可能なモデル
+
+| モデル | 構造 | パラメータ数 | 精度 | Flash | 備考 |
+|--------|------|-------------|------|-------|------|
+| **MLP** | 784 → 128 → 64 → 10 | 109,386 | ~98% | 427KB | STM32実装済み |
+| **CNN** | Conv(8,16) → FC(32) → 10 | 14,410 | ~98.5% | 56KB | Python学習のみ |
 
 ### クイックスタート (Makeを使用)
 
@@ -109,8 +112,8 @@ Python (PyTorch)     →     C Header     →     STM32
 make docker-build        # devコンテナ
 make docker-build-train  # trainコンテナ
 
-# 2. MNIST学習 → 検証 → ビルド → テスト
-make train-mnist         # 学習 (20エポック)
+# 2. MLP学習 → 検証 → ビルド → テスト
+make train-mnist         # MLP学習 (20エポック)
 make validate-python     # Python検証
 make export-mnist        # 重みエクスポート
 make build-mnist         # Cビルド
@@ -120,6 +123,19 @@ make validate-c          # Cネイティブテスト
 make flash-mnist         # Linux/WSL2
 make flash-mnist-host    # macOS
 ```
+
+### CNN版 (実験的)
+
+CNNはより少ないパラメータで高い精度を達成できます。現在はPython学習のみ対応。
+
+```bash
+# CNN学習・検証
+make train-mnist-cnn     # CNN学習 (20エポック)
+make validate-python-cnn # Python検証
+make export-mnist-cnn    # 重みエクスポート (weights_cnn.h)
+```
+
+> **Note**: CNN版のC推論コードは今後実装予定です。
 
 ### Docker Compose直接操作
 

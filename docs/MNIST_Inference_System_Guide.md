@@ -1179,7 +1179,7 @@ src_filter =
     -<../app/src/main.c>
     +<../bsp/src/>
 
-; NN推論ライブラリを追加
+
 lib_deps =
     ${common.lib_deps}
 

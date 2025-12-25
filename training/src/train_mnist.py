@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """
 MNIST Training Script
+
+Supports both MLP and CNN models.
 """
 
 import argparse
@@ -13,6 +15,7 @@ from torchvision import datasets, transforms
 from tqdm import tqdm
 
 from .models.mlp import MLP, MLPConfig
+from .models.cnn import CNN, CNNConfig
 
 
 def load_mnist(batch_size: int = 64, data_dir: str = "./data") -> tuple[DataLoader, DataLoader]:
@@ -35,7 +38,35 @@ def load_mnist(batch_size: int = 64, data_dir: str = "./data") -> tuple[DataLoad
     return train_loader, test_loader
 
 
+def create_model(model_type: str, dropout: float = 0.2):
+    """Create model based on type"""
+    if model_type == "mlp":
+        config = MLPConfig(
+            input_dim=784,
+            hidden_dims=[128, 64],
+            output_dim=10,
+            activation="relu",
+            dropout=dropout,
+        )
+        return MLP(config), config
+    elif model_type == "cnn":
+        config = CNNConfig(
+            input_channels=1,
+            input_height=28,
+            input_width=28,
+            conv_channels=[8, 16],
+            kernel_size=3,
+            fc_dims=[32],
+            output_dim=10,
+            dropout=dropout,
+        )
+        return CNN(config), config
+    else:
+        raise ValueError(f"Unknown model type: {model_type}")
+
+
 def train_mnist(
+    model_type: str = "mlp",
     epochs: int = 20,
     batch_size: int = 64,
     learning_rate: float = 0.001,
@@ -47,6 +78,7 @@ def train_mnist(
     """Train MNIST model"""
     device = torch.device(device)
     print(f"Using device: {device}")
+    print(f"Model type: {model_type.upper()}")
 
     # Load data
     train_loader, test_loader = load_mnist(batch_size)
@@ -54,14 +86,8 @@ def train_mnist(
     print(f"Test samples: {len(test_loader.dataset)}")
 
     # Create model
-    config = MLPConfig(
-        input_dim=784,
-        hidden_dims=[128, 64],
-        output_dim=10,
-        activation="relu",
-        dropout=dropout,
-    )
-    model = MLP(config).to(device)
+    model, config = create_model(model_type, dropout)
+    model = model.to(device)
 
     # Print model info
     total_params = sum(p.numel() for p in model.parameters())
@@ -72,6 +98,7 @@ def train_mnist(
     optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate, weight_decay=weight_decay)
 
     best_accuracy = 0.0
+    use_flat_input = model_type == "mlp"
 
     for epoch in range(epochs):
         # Training
@@ -79,7 +106,10 @@ def train_mnist(
         train_loss = 0.0
 
         for images, labels in tqdm(train_loader, desc=f"Epoch {epoch + 1}/{epochs}"):
-            images = images.view(-1, 784).to(device)
+            if use_flat_input:
+                images = images.view(-1, 784).to(device)
+            else:
+                images = images.to(device)
             labels = labels.to(device)
 
             optimizer.zero_grad()
@@ -99,7 +129,10 @@ def train_mnist(
 
         with torch.no_grad():
             for images, labels in test_loader:
-                images = images.view(-1, 784).to(device)
+                if use_flat_input:
+                    images = images.view(-1, 784).to(device)
+                else:
+                    images = images.to(device)
                 labels = labels.to(device)
                 predictions = model.predict(images)
                 correct += (predictions == labels).sum().item()
@@ -114,14 +147,18 @@ def train_mnist(
             save_path = Path(save_dir)
             save_path.mkdir(parents=True, exist_ok=True)
 
+            # Use model-specific filename
+            filename = f"mnist_{model_type}.pt"
+
             torch.save(
                 {
+                    "model_type": model_type,
                     "model_state_dict": model.state_dict(),
                     "config": config,
                     "accuracy": accuracy,
                     "epoch": epoch + 1,
                 },
-                save_path / "mnist_model.pt",
+                save_path / filename,
             )
             print(f"  -> Saved best model (accuracy: {accuracy:.4f})")
 
@@ -132,6 +169,13 @@ def train_mnist(
 def main():
     """Main entry point"""
     parser = argparse.ArgumentParser(description="Train MNIST model")
+    parser.add_argument(
+        "--model",
+        type=str,
+        default="mlp",
+        choices=["mlp", "cnn"],
+        help="Model type: mlp or cnn (default: mlp)",
+    )
     parser.add_argument("--epochs", type=int, default=20, help="Number of epochs")
     parser.add_argument("--batch-size", type=int, default=64, help="Batch size")
     parser.add_argument("--lr", type=float, default=0.001, help="Learning rate")
@@ -162,6 +206,7 @@ def main():
     args = parser.parse_args()
 
     train_mnist(
+        model_type=args.model,
         epochs=args.epochs,
         batch_size=args.batch_size,
         learning_rate=args.lr,
