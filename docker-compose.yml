@@ -43,6 +43,8 @@ services:
       - ./training:/workspace/training
       - ./firmware/lib/nn_inference:/workspace/firmware/lib/nn_inference
     working_dir: /workspace/training
+    stdin_open: true
+    tty: true
     profiles:
       - ml
     networks:
