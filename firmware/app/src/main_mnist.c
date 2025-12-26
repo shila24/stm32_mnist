@@ -20,7 +20,7 @@
 #include <string.h>
 #include <stdlib.h>
 
-/* UART handle (USART3 on Nucleo-H753ZI - connected to ST-Link VCP) */
+/* UART handle (USART3: PD8=TX, PD9=RX - ST-Link VCP) */
 UART_HandleTypeDef huart3;
 
 /* Command buffer */
@@ -47,11 +47,12 @@ int main(void) {
     /* Initialize NN */
     nn_init();
 
-    /* Send ready message */
+    /* Send READY message and immediately enter command loop */
     uart_send("READY:STM32H753ZI MNIST Inference\r\n");
 
     uint8_t rx_byte;
 
+    /* Main command loop */
     while (1) {
         /* Receive character */
         if (HAL_UART_Receive(&huart3, &rx_byte, 1, 10) == HAL_OK) {
@@ -112,9 +113,11 @@ static void process_command(const char* cmd) {
         nn_error_t err = nn_infer(input, &result);
 
         if (err == NN_OK) {
+            /* Convert confidence to integer (x10000) for printf compatibility */
+            int conf_int = (int)(result.confidence * 10000.0f);
             snprintf(response, sizeof(response),
-                "OK:INFER:action=%d,conf=%.4f,time_us=%lu\r\n",
-                result.action, (double)result.confidence,
+                "OK:INFER:action=%d,conf=%d.%04d,time_us=%lu\r\n",
+                result.action, conf_int / 10000, conf_int % 10000,
                 (unsigned long)result.inference_us);
         } else {
             snprintf(response, sizeof(response), "ERR:E003:Inference failed\r\n");
@@ -147,7 +150,7 @@ static void uart_send(const char* str) {
 }
 
 /**
- * @brief Initialize UART3 (ST-Link VCP)
+ * @brief Initialize UART3 (PD8=TX, PD9=RX - ST-Link VCP)
  */
 static void UART3_Init(void) {
     __HAL_RCC_USART3_CLK_ENABLE();
@@ -176,7 +179,10 @@ static void UART3_Init(void) {
 }
 
 /**
- * @brief System Clock Configuration
+ * @brief System Clock Configuration (HSI 64MHz, no PLL)
+ *
+ * Uses internal HSI oscillator for standalone operation without ST-Link.
+ * SYSCLK = 64MHz, HCLK = 64MHz, APBx = 64MHz
  */
 static void SystemClock_Config(void) {
     RCC_OscInitTypeDef RCC_OscInitStruct = {0};
@@ -188,37 +194,29 @@ static void SystemClock_Config(void) {
 
     while (!__HAL_PWR_GET_FLAG(PWR_FLAG_VOSRDY)) {}
 
-    /* Configure HSE and PLL */
-    RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSE;
-    RCC_OscInitStruct.HSEState = RCC_HSE_BYPASS;
-    RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
-    RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
-    RCC_OscInitStruct.PLL.PLLM = 1;
-    RCC_OscInitStruct.PLL.PLLN = 120;
-    RCC_OscInitStruct.PLL.PLLP = 2;
-    RCC_OscInitStruct.PLL.PLLQ = 2;
-    RCC_OscInitStruct.PLL.PLLR = 2;
-    RCC_OscInitStruct.PLL.PLLRGE = RCC_PLL1VCIRANGE_3;
-    RCC_OscInitStruct.PLL.PLLVCOSEL = RCC_PLL1VCOWIDE;
-    RCC_OscInitStruct.PLL.PLLFRACN = 0;
+    /* Configure HSI (64MHz internal oscillator) */
+    RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI;
+    RCC_OscInitStruct.HSIState = RCC_HSI_DIV1;  /* 64MHz */
+    RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
+    RCC_OscInitStruct.PLL.PLLState = RCC_PLL_NONE;
 
     if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK) {
         Error_Handler();
     }
 
-    /* Configure clocks */
+    /* Configure clocks: SYSCLK = HSI = 64MHz */
     RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK | RCC_CLOCKTYPE_SYSCLK
                                 | RCC_CLOCKTYPE_PCLK1 | RCC_CLOCKTYPE_PCLK2
                                 | RCC_CLOCKTYPE_D3PCLK1 | RCC_CLOCKTYPE_D1PCLK1;
-    RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_PLLCLK;
+    RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_HSI;
     RCC_ClkInitStruct.SYSCLKDivider = RCC_SYSCLK_DIV1;
-    RCC_ClkInitStruct.AHBCLKDivider = RCC_HCLK_DIV2;
-    RCC_ClkInitStruct.APB3CLKDivider = RCC_APB3_DIV2;
-    RCC_ClkInitStruct.APB1CLKDivider = RCC_APB1_DIV2;
-    RCC_ClkInitStruct.APB2CLKDivider = RCC_APB2_DIV2;
-    RCC_ClkInitStruct.APB4CLKDivider = RCC_APB4_DIV2;
+    RCC_ClkInitStruct.AHBCLKDivider = RCC_HCLK_DIV1;
+    RCC_ClkInitStruct.APB3CLKDivider = RCC_APB3_DIV1;
+    RCC_ClkInitStruct.APB1CLKDivider = RCC_APB1_DIV1;
+    RCC_ClkInitStruct.APB2CLKDivider = RCC_APB2_DIV1;
+    RCC_ClkInitStruct.APB4CLKDivider = RCC_APB4_DIV1;
 
-    if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_4) != HAL_OK) {
+    if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_0) != HAL_OK) {
         Error_Handler();
     }
 }
@@ -229,4 +227,11 @@ static void SystemClock_Config(void) {
 static void Error_Handler(void) {
     __disable_irq();
     while (1) {}
+}
+
+/**
+ * @brief SysTick interrupt handler (required for HAL timing)
+ */
+void SysTick_Handler(void) {
+    HAL_IncTick();
 }

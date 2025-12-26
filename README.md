@@ -1,6 +1,6 @@
-# STM32H753ZI Docker開発環境
+# STM32H753ZI MNIST推論システム
 
-STM32H753ZIT6マイコン向けのDocker開発環境です。
+STM32H753ZIT6マイコン上でMNIST手書き数字認識を実行するDocker開発環境です。
 
 ## 🚀 クイックスタート
 
@@ -8,39 +8,69 @@ STM32H753ZIT6マイコン向けのDocker開発環境です。
 
 - Docker Desktop (macOS/Windows) または Docker Engine (Linux)
 - Git
-- st-flash (macOSで書き込みを行う場合)
+- st-flash (macOSで書き込みを行う場合: `brew install stlink`)
+- uv (Python環境管理: `brew install uv`)
 
-### セットアップ
+### 1. セットアップ
 
 ```bash
 # リポジトリをクローン
-git clone --recursive https://github.com/your-org/stm32h753zi-project.git
-cd stm32h753zi-project
+git clone https://github.com/kklab-github/stm32-mnist.git
+cd stm32-mnist
 
-# 初期化（最初に1回だけ実行）
-make init
+# Python環境構築（推論テスト用）
+cd training && uv sync && cd ..
 ```
 
-### 開発を始める
+### 2. ファームウェアビルド・書き込み
 
 ```bash
-# macOS / CI環境
-make dev
+# MLPモデルをビルド
+docker compose run --rm dev pio run -e mnist_mlp
 
-# Linux / WSL2（USB書き込み対応）
-make dev-linux
+# STM32に書き込み (macOS)
+st-flash write firmware/.pio/build/mnist_mlp/firmware.bin 0x08000000
+
+# CNNモデルの場合
+docker compose run --rm dev pio run -e mnist_cnn
+st-flash write firmware/.pio/build/mnist_cnn/firmware.bin 0x08000000
 ```
 
-### ビルドと書き込み
+### 3. 推論テスト実行
 
 ```bash
-# ビルド
-make build          # リリースビルド
-make build-dbg      # デバッグビルド
+cd training
 
-# 書き込み
-make flash          # Linux/WSL2
-make flash-host     # macOS（ホスト側のst-flashを使用）
+# 基本テスト（10サンプル）
+uv run python ../scripts/test_inference.py
+
+# JSON出力で保存
+uv run python ../scripts/test_inference.py --samples 20 --json
+
+# ポートを指定（macOSの場合）
+uv run python ../scripts/test_inference.py -p /dev/tty.usbmodem103
+```
+
+### 出力例
+
+```
+Connecting to /dev/tty.usbmodem103...
+Testing connection with PING...
+Connected successfully!
+Device info: OK:INFO:model=MNIST-MLP,input=784,hidden1=128,hidden2=64,output=10,version=1.0
+
+Loading 5 MNIST test samples...
+
+Running inference tests...
+  [1/5] Label=4, Pred=4, Conf=0.9982, Time=206000us [OK]
+  [2/5] Label=3, Pred=3, Conf=0.9821, Time=206000us [OK]
+  ...
+
+=== Results ===
+Accuracy: 5/5 (100.0%)
+Average inference time: 205800.0 us
+
+Log saved to: logs/inference_log_20251226_143627.json
 ```
 
 ## 📁 プロジェクト構造
@@ -65,18 +95,59 @@ stm32h753zi-project/
 
 ## 🛠 主なコマンド
 
-| コマンド | 説明 |
-|---------|------|
-| `make help` | ヘルプ表示 |
-| `make init` | 初期セットアップ |
-| `make dev` | 開発コンテナ起動（macOS/CI） |
-| `make dev-linux` | 開発コンテナ起動（Linux/WSL2） |
-| `make build` | リリースビルド |
-| `make flash` | 書き込み（Linux/WSL2） |
-| `make test` | ユニットテスト |
-| `make sils` | SILS実行 |
-| `make train` | NN学習 |
-| `make convert` | TFLiteモデル変換 |
+### Makefileを使用する場合
+
+```bash
+# ヘルプ表示
+make help
+
+# 初期セットアップ（初回のみ）
+make init
+
+# MLP: ビルド → 書き込み → テスト
+make build-mnist        # ビルド
+make flash-mnist        # 書き込み (macOS: st-flash使用)
+make test-mnist         # 推論テスト
+
+# CNN: ビルド → 書き込み → テスト
+make build-mnist-cnn    # ビルド
+make flash-mnist-cnn    # 書き込み
+make test-mnist-cnn     # 推論テスト
+
+# 学習から実行まで（フルワークフロー）
+make train-mnist        # MLP学習
+make export-mnist       # 重みエクスポート
+make build-mnist        # ビルド
+make flash-mnist        # 書き込み
+make test-mnist         # テスト
+
+# ネイティブテスト（PC上でCコードをテスト）
+make validate-c         # MLPテスト
+make validate-c-cnn     # CNNテスト
+```
+
+### Docker Composeを直接使用する場合
+
+```bash
+# MLPビルド・書き込み
+docker compose run --rm dev pio run -e mnist_mlp
+st-flash write firmware/.pio/build/mnist_mlp/firmware.bin 0x08000000
+
+# CNNビルド・書き込み
+docker compose run --rm dev pio run -e mnist_cnn
+st-flash write firmware/.pio/build/mnist_cnn/firmware.bin 0x08000000
+
+# ネイティブテスト
+docker compose run --rm dev pio test -e native_test_mlp
+docker compose run --rm dev pio test -e native_test_cnn
+```
+
+### 推論テスト
+
+```bash
+cd training
+uv run python ../scripts/test_inference.py --json --samples 20
+```
 
 ## ⚠️ OS別の制限事項
 
@@ -105,40 +176,48 @@ Python (PyTorch)     →     C Header     →     STM32
 | **MLP** | 784 → 128 → 64 → 10 | 109,386 | ~98% | 427KB | STM32実装済み |
 | **CNN** | Conv(8,16) → FC(32) → 10 | 14,410 | ~98.5% | 56KB | STM32実装済み |
 
-### クイックスタート (Makeを使用)
+### フルワークフロー（学習から推論まで）
+
+#### MLP学習・デプロイ
 
 ```bash
-# 1. Docker環境構築
-make docker-build        # devコンテナ
-make docker-build-train  # trainコンテナ
+# 1. 学習（trainコンテナ）
+docker compose --profile ml run --rm -w /workspace/training train \
+    uv run python -m src.train_mnist --epochs 20
 
-# 2. MLP学習 → 検証 → ビルド → テスト
-make train-mnist         # MLP学習 (20エポック)
-make validate-python     # Python検証
-make export-mnist        # 重みエクスポート
-make build-mnist         # Cビルド
-make validate-c          # Cネイティブテスト
+# 2. 重みエクスポート
+docker compose --profile ml run --rm -w /workspace/training train \
+    uv run python -m src.export models/checkpoints/mnist_mlp.pt \
+    -o ../firmware/lib/nn_inference/weights_mlp.h
 
-# 3. STM32に書き込み（マイコン接続後）
-make flash-mnist         # Linux/WSL2
-make flash-mnist-host    # macOS
+# 3. ビルド・書き込み
+docker compose run --rm dev pio run -e mnist_mlp
+st-flash write firmware/.pio/build/mnist_mlp/firmware.bin 0x08000000
+
+# 4. 推論テスト
+cd training && uv run python ../scripts/test_inference.py --json
 ```
 
-### CNN版
+#### CNN学習・デプロイ
 
 CNNはより少ないパラメータで高い精度を達成できます。
 
 ```bash
-# CNN学習 → 検証 → ビルド → テスト
-make train-mnist-cnn     # CNN学習 (20エポック)
-make validate-python-cnn # Python検証
-make export-mnist-cnn    # 重みエクスポート (weights_cnn.h)
-make build-mnist-cnn     # Cビルド
-make validate-c-cnn      # Cネイティブテスト
+# 1. 学習
+docker compose --profile ml run --rm -w /workspace/training train \
+    uv run python -m src.train_mnist_cnn --epochs 20
 
-# STM32に書き込み
-make flash-mnist-cnn     # Linux/WSL2
-make flash-mnist-cnn-host # macOS
+# 2. 重みエクスポート
+docker compose --profile ml run --rm -w /workspace/training train \
+    uv run python -m src.export models/checkpoints/mnist_cnn.pt \
+    -o ../firmware/lib/nn_inference/weights_cnn.h --model cnn
+
+# 3. ビルド・書き込み
+docker compose run --rm dev pio run -e mnist_cnn
+st-flash write firmware/.pio/build/mnist_cnn/firmware.bin 0x08000000
+
+# 4. 推論テスト
+cd training && uv run python ../scripts/test_inference.py --json
 ```
 
 ### Docker Compose直接操作
@@ -314,18 +393,26 @@ STM32に書き込んだモデルに対して、シリアル通信で推論テス
 #### 前提条件
 
 ```bash
-# ホストPCにpyserialをインストール
-pip install pyserial torch torchvision
+# training/ディレクトリでuv syncを実行済みであること
+cd training && uv sync
 ```
 
 #### テスト実行
 
 ```bash
-# STM32をUSB接続後
-make test-mnist                    # 20サンプルでテスト
+cd training
 
-# または直接実行
-python scripts/test_inference.py --port /dev/tty.usbmodem* --samples 50
+# 基本テスト
+uv run python ../scripts/test_inference.py
+
+# サンプル数を指定
+uv run python ../scripts/test_inference.py --samples 50
+
+# JSON形式で出力
+uv run python ../scripts/test_inference.py --json
+
+# ポートを明示的に指定
+uv run python ../scripts/test_inference.py -p /dev/tty.usbmodem103
 ```
 
 #### オプション
@@ -334,17 +421,30 @@ python scripts/test_inference.py --port /dev/tty.usbmodem* --samples 50
 |-----------|------|-----------|------|
 | --port | -p | /dev/tty.usbmodem* | シリアルポート |
 | --samples | -n | 10 | テストサンプル数 |
-| --log | -l | logs/inference_log_*.txt | ログファイル |
+| --log | -l | logs/inference_log_*.txt/json | ログファイル |
+| --json | - | false | JSON形式で出力 |
 | --no-bench | - | false | ベンチマークをスキップ |
 
-#### ログ出力例
+#### JSON出力例
 
-```
-[  1] Label=7, Pred=7, Conf=0.9823, Time=1245us [OK]
-[  2] Label=2, Pred=2, Conf=0.9567, Time=1198us [OK]
-...
-Accuracy: 10/10 (100.0%)
-Average inference time: 1215.3 us
+```json
+{
+  "timestamp": "20251226_144045",
+  "device": {
+    "model": "MNIST-MLP",
+    "input": "784",
+    "hidden1": "128",
+    "hidden2": "64",
+    "output": "10",
+    "version": "1.0"
+  },
+  "summary": {
+    "total": 10,
+    "correct": 10,
+    "accuracy": 1.0,
+    "avg_time_us": 206000.0
+  }
+}
 ```
 
 詳細なプロトコル仕様は `docs/MNIST_Serial_Protocol_Spec.md` を参照してください。

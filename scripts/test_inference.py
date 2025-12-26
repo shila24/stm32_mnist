@@ -5,6 +5,7 @@ STM32 MNIST Inference Test and Logging Script
 
 import argparse
 import glob
+import json
 import os
 import sys
 import time
@@ -45,18 +46,19 @@ def load_mnist_samples(n_samples: int = 10, data_dir: str = "training/data"):
 
 
 def connect_device(port: str, baudrate: int = 115200, timeout: float = 2.0):
-    """Connect to STM32 device"""
+    """Connect to STM32 device using PING/PONG"""
     print(f"Connecting to {port}...")
     ser = serial.Serial(port, baudrate, timeout=timeout)
-    time.sleep(2)  # Wait for device ready
+    time.sleep(0.5)
 
     # Flush buffers
     ser.reset_input_buffer()
     ser.reset_output_buffer()
 
-    # Test connection
+    # Verify connection with PING/PONG
+    print("Testing connection with PING...")
     ser.write(b"PING\n")
-    response = ser.readline().decode().strip()
+    response = ser.readline().decode(errors='ignore').strip()
 
     if response != "PONG":
         print(f"Connection failed. Expected 'PONG', got '{response}'")
@@ -122,6 +124,7 @@ def run_test(
     n_samples: int = 10,
     log_file: str = None,
     run_bench: bool = True,
+    json_output: bool = False,
 ):
     """Run inference test and log results"""
     # Connect to device
@@ -132,7 +135,8 @@ def run_test(
     # Prepare log
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     if log_file is None:
-        log_file = f"logs/inference_log_{timestamp}.txt"
+        ext = ".json" if json_output else ".txt"
+        log_file = f"logs/inference_log_{timestamp}{ext}"
 
     Path(log_file).parent.mkdir(parents=True, exist_ok=True)
 
@@ -142,6 +146,15 @@ def run_test(
         # Get device info
         info = get_device_info(ser)
         print(f"Device info: {info}")
+
+        # Parse device info (handle values with brackets like conv=[8,16])
+        device_info = {}
+        if info.startswith("OK:INFO:"):
+            info_str = info.split(":")[2]
+            # Use regex to handle key=value pairs (including bracketed values)
+            import re
+            for match in re.finditer(r'(\w+)=(\[[^\]]*\]|[^,]+)', info_str):
+                device_info[match.group(1)] = match.group(2)
 
         # Load test samples
         print(f"\nLoading {n_samples} MNIST test samples...")
@@ -202,33 +215,57 @@ def run_test(
                 )
 
         # Write log file
-        with open(log_file, "w") as f:
-            f.write("MNIST Inference Test Log\n")
-            f.write("========================\n\n")
-            f.write(f"Timestamp: {timestamp}\n")
-            f.write(f"Device: {info}\n")
-            f.write(f"Samples: {n_samples}\n\n")
-
-            f.write("Results:\n")
-            f.write("-" * 60 + "\n")
-            for r in results:
-                status = "OK" if r["correct"] else "NG"
-                f.write(
-                    f"[{r['index'] + 1:3d}] Label={r['label']}, "
-                    f"Pred={r['prediction']}, "
-                    f"Conf={r['confidence']:.4f}, "
-                    f"Time={r['time_us']}us [{status}]\n"
-                )
-
-            f.write("-" * 60 + "\n\n")
-            f.write("Summary:\n")
-            f.write(f"  Accuracy: {correct}/{len(samples)} ({accuracy * 100:.1f}%)\n")
-            f.write(f"  Average time: {avg_time:.1f} us\n")
-
+        if json_output:
+            # JSON format
+            output_data = {
+                "timestamp": timestamp,
+                "device": device_info,
+                "config": {
+                    "samples": n_samples,
+                    "port": port,
+                },
+                "results": results,
+                "summary": {
+                    "total": len(samples),
+                    "correct": correct,
+                    "accuracy": accuracy,
+                    "avg_time_us": avg_time,
+                },
+            }
             if bench_result and "error" not in bench_result:
-                f.write("\nBenchmark:\n")
-                f.write(f"  Iterations: {bench_result['iterations']}\n")
-                f.write(f"  Average time: {bench_result['avg_us']} us\n")
+                output_data["benchmark"] = bench_result
+
+            with open(log_file, "w") as f:
+                json.dump(output_data, f, indent=2)
+        else:
+            # Text format
+            with open(log_file, "w") as f:
+                f.write("MNIST Inference Test Log\n")
+                f.write("========================\n\n")
+                f.write(f"Timestamp: {timestamp}\n")
+                f.write(f"Device: {info}\n")
+                f.write(f"Samples: {n_samples}\n\n")
+
+                f.write("Results:\n")
+                f.write("-" * 60 + "\n")
+                for r in results:
+                    status = "OK" if r["correct"] else "NG"
+                    f.write(
+                        f"[{r['index'] + 1:3d}] Label={r['label']}, "
+                        f"Pred={r['prediction']}, "
+                        f"Conf={r['confidence']:.4f}, "
+                        f"Time={r['time_us']}us [{status}]\n"
+                    )
+
+                f.write("-" * 60 + "\n\n")
+                f.write("Summary:\n")
+                f.write(f"  Accuracy: {correct}/{len(samples)} ({accuracy * 100:.1f}%)\n")
+                f.write(f"  Average time: {avg_time:.1f} us\n")
+
+                if bench_result and "error" not in bench_result:
+                    f.write("\nBenchmark:\n")
+                    f.write(f"  Iterations: {bench_result['iterations']}\n")
+                    f.write(f"  Average time: {bench_result['avg_us']} us\n")
 
         print(f"\nLog saved to: {log_file}")
         return True
@@ -271,6 +308,11 @@ def main():
         action="store_true",
         help="Skip benchmark",
     )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Output results in JSON format",
+    )
 
     args = parser.parse_args()
 
@@ -296,6 +338,7 @@ def main():
         n_samples=args.samples,
         log_file=args.log,
         run_bench=not args.no_bench,
+        json_output=args.json,
     )
 
     sys.exit(0 if success else 1)
