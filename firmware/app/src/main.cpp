@@ -52,16 +52,16 @@ private:
     UART_HandleTypeDef handle_ = {0};
 
     void enableClocks() {
-        if (instance_ == USART3) {
-            __HAL_RCC_USART3_CLK_ENABLE();
-        } else if (instance_ == USART2) {
+        if (instance_ == USART2) {
             __HAL_RCC_USART2_CLK_ENABLE();
+        } else if (instance_ == USART3) {
+            __HAL_RCC_USART3_CLK_ENABLE();
         }
 
-        if (gpio_port_ == GPIOD) {
-            __HAL_RCC_GPIOD_CLK_ENABLE();
-        } else if (gpio_port_ == GPIOA) {
+        if (gpio_port_ == GPIOA) {
             __HAL_RCC_GPIOA_CLK_ENABLE();
+        } else if (gpio_port_ == GPIOD) {
+            __HAL_RCC_GPIOD_CLK_ENABLE();
         }
     }
 };
@@ -92,17 +92,17 @@ void SystemClock_Config() {
     HAL_RCC_ClockConfig(&clk, FLASH_LATENCY_0);
 }
 
-// USART3: PD8(TX), PD9(RX) - ST-Link Virtual COM経由
-Uart uart3(USART3, GPIOD, GPIO_PIN_8, GPIO_PIN_9, GPIO_AF7_USART3);
+// USART2: PA2(TX), PA3(RX)
+Uart uart2(USART2, GPIOA, GPIO_PIN_2, GPIO_PIN_3, GPIO_AF7_USART2);
 
 int main() {
     HAL_Init();
     SystemClock_Config();
 
-    uart3.init(115200);
+    uart2.init(115200);
 
     while (1) {
-        uart3.sendLine("Hello, World! (C++)");
+        uart2.sendLine("Hello, World! (C++)");
         HAL_Delay(1000);
     }
 }

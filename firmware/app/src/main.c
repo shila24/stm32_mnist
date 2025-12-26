@@ -1,16 +1,16 @@
 #include "stm32h7xx_hal.h"
 #include <string.h>
 
-static UART_HandleTypeDef huart3;
+static UART_HandleTypeDef huart2;
 
 void SystemClock_Config(void);
-static void UART3_Init(void);
+static void UART2_Init(void);
 static void UART_SendString(const char* str);
 
 int main(void) {
     HAL_Init();
     SystemClock_Config();
-    UART3_Init();
+    UART2_Init();
 
     while (1) {
         UART_SendString("Hello, World!\r\n");
@@ -44,32 +44,32 @@ void SystemClock_Config(void) {
     HAL_RCC_ClockConfig(&clk, FLASH_LATENCY_0);
 }
 
-// USART3: PD8(TX), PD9(RX) - ST-Link Virtual COM経由
-static void UART3_Init(void) {
-    __HAL_RCC_USART3_CLK_ENABLE();
-    __HAL_RCC_GPIOD_CLK_ENABLE();
+// USART2: PA2(TX), PA3(RX)
+static void UART2_Init(void) {
+    __HAL_RCC_USART2_CLK_ENABLE();
+    __HAL_RCC_GPIOA_CLK_ENABLE();
 
     GPIO_InitTypeDef gpio = {0};
-    gpio.Pin = GPIO_PIN_8 | GPIO_PIN_9;
+    gpio.Pin = GPIO_PIN_2 | GPIO_PIN_3;
     gpio.Mode = GPIO_MODE_AF_PP;
     gpio.Pull = GPIO_NOPULL;
     gpio.Speed = GPIO_SPEED_FREQ_LOW;
-    gpio.Alternate = GPIO_AF7_USART3;
-    HAL_GPIO_Init(GPIOD, &gpio);
+    gpio.Alternate = GPIO_AF7_USART2;
+    HAL_GPIO_Init(GPIOA, &gpio);
 
-    huart3.Instance = USART3;
-    huart3.Init.BaudRate = 115200;
-    huart3.Init.WordLength = UART_WORDLENGTH_8B;
-    huart3.Init.StopBits = UART_STOPBITS_1;
-    huart3.Init.Parity = UART_PARITY_NONE;
-    huart3.Init.Mode = UART_MODE_TX_RX;
-    huart3.Init.HwFlowCtl = UART_HWCONTROL_NONE;
-    huart3.Init.OverSampling = UART_OVERSAMPLING_16;
-    HAL_UART_Init(&huart3);
+    huart2.Instance = USART2;
+    huart2.Init.BaudRate = 115200;
+    huart2.Init.WordLength = UART_WORDLENGTH_8B;
+    huart2.Init.StopBits = UART_STOPBITS_1;
+    huart2.Init.Parity = UART_PARITY_NONE;
+    huart2.Init.Mode = UART_MODE_TX_RX;
+    huart2.Init.HwFlowCtl = UART_HWCONTROL_NONE;
+    huart2.Init.OverSampling = UART_OVERSAMPLING_16;
+    HAL_UART_Init(&huart2);
 }
 
 static void UART_SendString(const char* str) {
-    HAL_UART_Transmit(&huart3, (uint8_t*)str, strlen(str), HAL_MAX_DELAY);
+    HAL_UART_Transmit(&huart2, (uint8_t*)str, strlen(str), HAL_MAX_DELAY);
 }
 
 void SysTick_Handler(void) {

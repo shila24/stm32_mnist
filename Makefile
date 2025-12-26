@@ -10,7 +10,7 @@
         train-mnist export-mnist build-mnist flash-mnist test-mnist \
         validate-python validate-c \
         train-mnist-cnn export-mnist-cnn build-mnist-cnn flash-mnist-cnn \
-        validate-python-cnn validate-c-cnn
+        test-mnist-cnn validate-python-cnn validate-c-cnn
 
 # Docker Compose コマンド
 COMPOSE := docker compose
@@ -76,11 +76,11 @@ help:
 	@echo "  make export-mnist-cnn  - CNN重みエクスポート (weights_cnn.h)"
 	@echo "  make build-mnist-cnn   - CNNファームウェアビルド"
 	@echo "  make flash-mnist-cnn   - CNN書き込み"
+	@echo "  make test-mnist-cnn    - CNN推論テスト・ログ記録"
 	@echo "  make validate-c-cnn    - CNNネイティブテスト"
 	@echo ""
-	@echo "共通:"
-	@echo "  make test-mnist        - 推論テスト・ログ記録"
-	@echo "  make validate-python   - MLP検証（Python）"
+	@echo "Python検証:"
+	@echo "  make validate-python     - MLP検証（Python）"
 	@echo "  make validate-python-cnn - CNN検証（Python）"
 	@echo ""
 	@echo "メンテナンス:
@@ -240,8 +240,9 @@ flash-mnist:
 	st-flash write firmware/.pio/build/mnist_mlp/firmware.bin 0x08000000
 
 test-mnist:
-	@echo "=== Running MNIST inference test ==="
-	python scripts/test_inference.py --samples 20
+	@echo "=== Running MNIST inference test (Host) ==="
+	@echo "Note: Runs on host using uv. STM32 must be connected via USB"
+	cd training && uv run python ../scripts/test_inference.py --samples 20 --json
 
 validate-python:
 	@echo "=== Validating MNIST MLP model (Python) ==="
@@ -285,6 +286,11 @@ validate-python-cnn:
 validate-c-cnn:
 	@echo "=== Running C native tests (CNN) ==="
 	$(COMPOSE) run --rm dev pio test -e native_test_cnn
+
+test-mnist-cnn:
+	@echo "=== Running MNIST CNN inference test (Host) ==="
+	@echo "Note: Runs on host using uv. STM32 must be connected via USB"
+	cd training && uv run python ../scripts/test_inference.py --samples 20 --json
 
 # ===========================================
 # メンテナンス
